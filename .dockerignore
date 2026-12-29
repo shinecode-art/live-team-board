@@ -1,0 +1,8 @@
+node_modules
+.next
+dist
+data
+**/node_modules
+**/dist
+**/__pycache__
+.git
