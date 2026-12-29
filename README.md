@@ -17,7 +17,7 @@ Built with TypeScript, React and Node.js. The server's only package is `ws`. Sto
 
 `shared/board.ts` holds the rules for changing a board, and both sides run it. `shared/sync.ts` holds step 3. A test runs three simulated people making random changes with random delays, and checks that all of them end up with the same board.
 
-After a reconnect the browser sends its unanswered changes again. The server remembers recent change numbers, so a repeated move can't undo a newer one.
+After a reconnect the browser sends its unanswered changes again. The server saves the last 1,000 change numbers of each board, so a repeated move can't undo a newer one.
 
 ## Run it
 

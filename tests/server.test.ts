@@ -145,6 +145,40 @@ test("a board survives a restart", async () => {
   }
 });
 
+for (const gap of ["everyone has left", "a restart"]) {
+  test(`a change sent again after ${gap} is still done once`, async () => {
+    const folder = mkdtempSync(join(tmpdir(), "board-"));
+    let app = await start(join(folder, "test.db"));
+    try {
+      const board = await app.create();
+      const mei = await Visitor.join(app.host, board, "Mei");
+      mei.op("op-00001", add("card-aaa"));
+      await mei.next("op");
+      const raj = await Visitor.join(app.host, board, "Raj");
+      raj.op("op-00002", { type: "delete", id: "card-aaa" });
+      await raj.next("op");
+      if (gap === "a restart") {
+        await app.close();
+        app = await start(join(folder, "test.db"));
+      } else {
+        mei.socket.close();
+        raj.socket.close();
+        await Promise.all([mei.closed, raj.closed]);
+        await new Promise((done) => setTimeout(done, 100)); // the server hears of it a moment later
+      }
+      // Mei's browser never heard back, so it sends the old card again. Raj deleted it, so it must stay away.
+      const back = await Visitor.join(app.host, board, "Mei");
+      back.op("op-00001", add("card-aaa"));
+      assert.equal((await back.next("ack")).id, "op-00001");
+      const late = await Visitor.join(app.host, board, "Ali");
+      assert.deepEqual(late.welcome.cards, []);
+    } finally {
+      await app.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+}
+
 test("unknown boards, other sites and bad messages are turned away", async (t) => {
   const app = await serve(t);
   const board = await app.create();

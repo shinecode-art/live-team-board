@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import { apply, CLOSED, readMessage, type Card, type Person, type ServerMessage } from "../shared/board.ts";
-import type { Store } from "./store.ts";
+import { REMEMBERED, type Store } from "./store.ts";
 
 export const MAX_PEOPLE = 30;
-const REMEMBERED = 1000;
 const BURST = 40;
 const PER_SECOND = 20;
 const MAX_WAITING_BYTES = 1_000_000;
@@ -47,7 +46,7 @@ export function createLive(store: Store) {
         if (me) return;
         let room = rooms.get(boardId);
         if (!room) {
-          room = { cards: store.load(boardId) ?? [], people: new Map(), seen: new Set() };
+          room = { cards: store.load(boardId) ?? [], people: new Map(), seen: new Set(store.changes(boardId)) };
           rooms.set(boardId, room);
         }
         if (room.people.size >= MAX_PEOPLE) return socket.close(CLOSED.full, "Board is full");
@@ -66,7 +65,7 @@ export function createLive(store: Store) {
 
       const next = apply(room.cards, op);
       if (typeof next === "string") return send(socket, { type: "reject", id, reason: next });
-      if (next !== room.cards) store.save(boardId, next);
+      store.save(boardId, next, id);
       room.cards = next;
       room.seen.add(id);
       if (room.seen.size > REMEMBERED) room.seen.delete(room.seen.values().next().value!);
