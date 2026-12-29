@@ -2,6 +2,8 @@
 
 A task board a team shares by link. Everyone sees each change as it happens.
 
+![A board with three columns of cards and three people online](screenshot.png)
+
 - **Live.** Adding, editing, dragging and deleting cards shows on every screen, with who is here and who did what.
 - **Works through dropped connections.** Keep working offline with the page open. Changes are sent in order when the connection returns.
 - **No silent overwrites.** If two people edit the same card, the second is told and shown their unsaved text.
@@ -63,3 +65,7 @@ npm test
 - Behind a proxy all visitors share one address, so raise `BOARDS_PER_HOUR`, or set the limit at the proxy instead.
 - Run one server process, because live connections are held in its memory.
 - Boards are kept until you delete them from the database. Back up `DATA_DIR`.
+
+## How it was made
+
+I built this with the help of AI coding assistants.
