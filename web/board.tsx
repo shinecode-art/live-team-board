@@ -5,6 +5,9 @@ import { LiveBoard, newId } from "./live.ts";
 type Act = (op: Op) => void;
 type Deleted = { card: Card; before: string | null };
 
+/** Marks a drag as this card's, so other things dragged over the board are left alone. */
+const dragType = (id: string) => `application/x-card-${id}`;
+
 /** Enter saves, Shift+Enter starts a new line, Escape cancels. */
 const keys = (save: () => void, cancel: () => void) => (e: KeyboardEvent) => {
   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -30,7 +33,7 @@ function CardView({ card, list, act, onDelete, onDrag }: {
 
   if (edit) {
     return (
-      <li className="card editing">
+      <li className="card editing" data-id={card.id}>
         <textarea aria-label="Card text" autoFocus rows={3} maxLength={MAX_TEXT} value={edit.text}
           onChange={(e) => setEdit({ ...edit, text: e.target.value })} onKeyDown={keys(save, () => setEdit(null))} />
         {edit.was !== card.text && <p className="warn">This card has changed to: “{card.text}”</p>}
@@ -46,6 +49,7 @@ function CardView({ card, list, act, onDelete, onDrag }: {
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", card.text);
+        e.dataTransfer.setData(dragType(card.id), card.id);
         onDrag(card.id);
       }}
       onDragEnd={() => onDrag(null)}>
@@ -80,15 +84,19 @@ function ColumnView({ column, cards, act, dragged, onDrag, onDelete }: {
     setText("");
   }
   function over(e: DragEvent<HTMLElement>) {
-    if (!dragged) return;
+    // `dragged` can be out of date: no dragend comes if someone else moves or deletes the card meanwhile
+    if (!dragged || !e.dataTransfer.types.includes(dragType(dragged))) return;
     e.preventDefault();
     const below = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-id]")]
       .find((el) => el.dataset.id !== dragged && e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
     setTarget(below?.dataset.id ?? null);
   }
   function drop(e: DragEvent) {
+    if (!dragged || target === undefined) return;
     e.preventDefault();
-    if (dragged && target !== undefined) act({ type: "move", id: dragged, column, before: target });
+    const at = cards.findIndex((c) => c.id === dragged);
+    const moved = at < 0 || target !== (cards[at + 1]?.id ?? null);
+    if (moved) act({ type: "move", id: dragged, column, before: target });
     setTarget(undefined);
     onDrag(null);
   }
